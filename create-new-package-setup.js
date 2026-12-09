@@ -1,4 +1,4 @@
-﻿/* Function to prevent the page refresh by mistake */
+/* Function to prevent the page refresh by mistake */
 window.addEventListener('beforeunload', function (event) {
     event.preventDefault(); // Prevent the default action
     event.returnValue = ''; // Set the return value to trigger the default browser confirmation dialog
@@ -3353,10 +3353,55 @@ let customDatePickerMode = null;
 let customDatePickerViewYear = null;
 let customDatePickerViewMonth = null;
 
+// The start date text that 'selectedStartYear' belongs to (an imported package fills the date inputs without a year)
+let selectedStartYearDateText = '';
+
+// Get the year of a date text like '5 يناير': use the year written in it if it has one,
+// otherwise a month before the current month means the date is in the next year
+function getCustomDatePickerDateYear(dateText) {
+    let now = new Date();
+    let parts = dateText.trim().split(/\s+/);
+    if (/^\d{4}$/.test(parts[2])) {
+        return parseInt(parts[2], 10);
+    }
+    let month = parseArabicDate(parts[0] + ' ' + parts[1], now.getFullYear()).getMonth();
+    return month < now.getMonth() ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+// Make 'selectedStartYear' match the date in the start input (for example after importing a package)
+function syncSelectedStartYearWithStartInput() {
+    let startVal = document.getElementById('whole_package_start_date_input_id').value.trim();
+    if (!startVal || (selectedStartYear && startVal === selectedStartYearDateText)) {
+        return;
+    }
+    selectedStartYear = getCustomDatePickerDateYear(startVal);
+    selectedStartMonth = parseArabicDate(startVal, selectedStartYear).getMonth();
+    selectedStartYearDateText = startVal;
+}
+
+// Get the full date in the end input: the year written in it, otherwise the start date year
+// (moved to the next year when the end day comes before the start day)
+function getWholePackageEndDateWithYear() {
+    let endVal = document.getElementById('whole_package_end_date_input_id').value.trim();
+    let startVal = document.getElementById('whole_package_start_date_input_id').value.trim();
+    let endParts = endVal.split(/\s+/);
+    if (!startVal || /^\d{4}$/.test(endParts[2])) {
+        return parseArabicDate(endParts[0] + ' ' + endParts[1], getCustomDatePickerDateYear(endVal));
+    }
+    let startDate = parseArabicDate(startVal, selectedStartYear);
+    let endDate = parseArabicDate(endParts[0] + ' ' + endParts[1], startDate.getFullYear());
+    if (endDate < startDate) {
+        endDate.setFullYear(startDate.getFullYear() + 1);
+    }
+    return endDate;
+}
+
 // Open the custom date picker (mode = 'start' or 'end')
 function openCustomDatePicker(mode) {
     customDatePickerMode = mode;
     let now = new Date();
+    // Make sure the start date year is right (an imported start date like '5 يناير' can be in the next year)
+    syncSelectedStartYearWithStartInput();
     let year = selectedStartYear || now.getFullYear();
 
     if (mode === 'start') {
@@ -3373,7 +3418,7 @@ function openCustomDatePicker(mode) {
         let endVal = document.getElementById('whole_package_end_date_input_id').value;
         let startVal = document.getElementById('whole_package_start_date_input_id').value;
         if (endVal) {
-            let d = parseArabicDate(endVal, year);
+            let d = getWholePackageEndDateWithYear();
             customDatePickerViewYear = d.getFullYear();
             customDatePickerViewMonth = d.getMonth();
         } else if (startVal) {
@@ -3464,7 +3509,7 @@ function renderCustomDatePickerGrid() {
         inputVal = document.getElementById('flight_date_input_id').value;
     }
     if (inputVal) {
-        selectedMidnight = parseArabicDate(inputVal, year);
+        selectedMidnight = customDatePickerMode === 'end' ? getWholePackageEndDateWithYear() : parseArabicDate(inputVal, year);
         selectedMidnight.setHours(0, 0, 0, 0);
     }
 
@@ -3531,6 +3576,7 @@ function onCustomDatePickerSelect(date) {
         document.getElementById('whole_package_start_date_input_id').value = day + ' ' + month;
         selectedStartYear = date.getFullYear();
         selectedStartMonth = date.getMonth();
+        selectedStartYearDateText = day + ' ' + month;
         document.getElementById('whole_package_end_date_input_id').value = '';
         document.getElementById('package_total_nights_input_id').value = '';
         updateWholePackageTotalNights();
