@@ -623,6 +623,9 @@ async function importContentForSelectedName(name) {
 
 
 
+        // Set the right year of the imported start date, using the day this package was saved
+        setImportedPackageStartYear(selectedRow.package_thai_user_current_date, name);
+
         // Check if 'inserted_clint_movements_data_position_div' is empty OR hidden and hide its PDF container if true
         const movementsDiv = document.getElementById('inserted_clint_movements_data_position_div');
         const movementsPdf = document.getElementById('downloaded_pdf_clint_movements_data_page');
@@ -1226,6 +1229,10 @@ reActiveDragAndDropFunctionality = function (visiableDivIdName) {
 
         document.getElementById('whole_package_start_date_input_id').value = document.getElementById('store_google_sheet_whole_package_first_date_value').innerText;
         document.getElementById('whole_package_end_date_input_id').value = document.getElementById('store_google_sheet_whole_package_last_date_value').innerText;
+
+        /* Allow picking the previous dates in the date pickers, since the imported package can have old dates */
+        enablePreviousDatesInDatePickers();
+
         document.getElementById('package_total_nights_input_id').value = `${document.getElementById('store_google_sheet_whole_package_total_nights_value').innerText} ليالي`;
 
 
